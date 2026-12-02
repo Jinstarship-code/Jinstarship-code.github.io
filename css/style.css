@@ -61,9 +61,11 @@ th, td { border: 2px solid var(--border-color); padding: 10px; text-align: cente
 .th-world { background: #ffc000; }
 .th-gehenna2 { background: #92d050; }
 .th-gehenna3 { background: #5b9bd5; color: white; }
+.th-gehenna4 { background: #a77bd6; color: white; }
 .boss-cell { background: var(--boss-idle-bg); color: var(--boss-idle-text); transition: all 0.3s ease; }
 .boss-cell.active { background: #d4edda !important; color: #155724 !important; border: 2px solid #28a745 !important; }
 .boss-cell.empty { background: transparent; border: none; }
+.boss-cell.unknown { font-style: italic; border: 1px dashed #aaa; }
 
 /* 가챠 시뮬레이션 */
 .gacha-section { text-align: center; width: 100%; max-width: 600px; }

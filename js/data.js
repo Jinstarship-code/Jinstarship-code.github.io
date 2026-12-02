@@ -12,6 +12,7 @@ const BOSS_REGIONS = [
             { name: '유서파트르', cut: 1220 },
             { name: '오르세카', cut: 1395 },
             { name: '인페르누스', cut: 2050 },
+            { name: '무르토', cut: 3030 },
         ]
     },
     {
@@ -30,6 +31,14 @@ const BOSS_REGIONS = [
             { name: '라파', cut: 1650 },
             { name: '팔리츠', cut: 2030 },
             { name: '마슈미드', cut: 2250 },
+        ]
+    },
+    {
+        label: '게헨나 4구역', className: 'th-gehenna4',
+        bosses: [
+            { name: '쿠르간', cut: 2600 },
+            { name: '카즈마르', cut: 3150 },
+            { name: '무르가스', cut: null },   // 아직 명중 요구치가 공개되지 않음 → '미정'으로 표시 (정보가 나오면 숫자로 바꾸세요)
         ]
     },
 ];

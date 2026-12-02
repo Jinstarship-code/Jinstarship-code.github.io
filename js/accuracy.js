@@ -20,7 +20,12 @@ function buildBossTable() {
         BOSS_REGIONS.forEach(region => {
             const boss = region.bosses[i];
             const td = document.createElement('td');
-            if (boss) {
+            if (boss && boss.cut === null) {
+                // 명중 요구치가 아직 없는 보스: '미정'으로 표시하고 하이라이트 계산에서는 제외
+                td.className = 'boss-cell unknown';
+                td.textContent = `${boss.name}(미정)`;
+                td.title = '명중 요구치가 아직 공개되지 않았어요';
+            } else if (boss) {
                 td.className = 'boss-cell';
                 td.dataset.cut = boss.cut;
                 td.textContent = `${boss.name}(${boss.cut})`;
