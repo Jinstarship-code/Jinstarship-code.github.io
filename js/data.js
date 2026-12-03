@@ -37,7 +37,7 @@ const BOSS_REGIONS = [
         label: '게헨나 4구역', className: 'th-gehenna4',
         bosses: [
             { name: '쿠르간', cut: 2600 },
-            { name: '카즈마르', cut: 3150 },
+            { name: '카즈마르', cut: 3350 },
             { name: '무르가스', cut: null },   // 아직 명중 요구치가 공개되지 않음 → '미정'으로 표시 (정보가 나오면 숫자로 바꾸세요)
         ]
     },
