@@ -214,7 +214,7 @@ function initLounge() {
     merge.appendChild(cards);
     root.appendChild(merge);
 
-    root.appendChild(makeCell('p', '※ 전투력 순위는 시트에 게시된 TOP 10 기준이며, 전투력 수치는 공개하지 않아요. 주간 성장은 두 클랜 종합 기준이에요.', 'lg-note'));
+    root.appendChild(makeCell('p', '※ 전투력 순위는 시트에 게시된 TOP 10 기준이며, 전투력 수치는 공개하지 않아요.', 'lg-note'));
 
     loadLoungeSheet();
 }
@@ -239,8 +239,12 @@ function parseLoungeSheet(rows) {
     const head = rows[hi].map(c => String(c).trim());
     const starts = [];
     head.forEach((c, i) => { if (c === '구분') starts.push(i); });
-    const deltaCol = head.indexOf('전투력 증감');
-    const clanCol = head.indexOf('소속클랜');
+    // 덩어리마다 '증감' 열과 '소속클랜' 열이 있으면 그 위치를 찾아둠 (구분·순위·닉네임 뒤쪽에서, 다음 덩어리 시작 전까지 검색)
+    const blockCols = starts.map((st, k) => {
+        const end = k + 1 < starts.length ? starts[k + 1] : head.length;
+        const find = re => { for (let i = st + 3; i < end; i++) if (re.test(head[i])) return i; return -1; };
+        return { delta: find(/증감|증가|성장|변화/), clan: find(/소속|클랜/) };
+    });
     const out = { power: [[], []], growth: [[], []], total: [] };
 
     rows.slice(hi + 1).forEach(r => {
@@ -249,15 +253,17 @@ function parseLoungeSheet(rows) {
             const name = String(r[st + 2] || '').trim();
             if (!label || !name) return;                       // 빈 칸은 건너뜀
             const rank = parseNumber(r[st + 1]);
+            const col = blockCols[k];
             const entry = { rank, name };
             if (label.includes('종합')) {
-                entry.delta = deltaCol >= 0 ? lgParseDelta(r[deltaCol]) : null;
-                entry.clan = clanCol >= 0 ? String(r[clanCol] || '').trim() : '';
+                entry.delta = col.delta >= 0 ? lgParseDelta(r[col.delta]) : null;
+                entry.clan = col.clan >= 0 ? String(r[col.clan] || '').trim() : '';
                 out.total.push(entry);
             } else if (k < 2 && label.includes('성장')) {
+                entry.delta = col.delta >= 0 ? lgParseDelta(r[col.delta]) : null;   // 클랜별 증감 수치 (열이 없으면 null)
                 entry.clan = LOUNGE_CLANS[k].name; out.growth[k].push(entry);
             } else if (k < 2 && label.includes('전투력')) {
-                entry.clan = LOUNGE_CLANS[k].name; out.power[k].push(entry);
+                entry.clan = LOUNGE_CLANS[k].name; out.power[k].push(entry);   // 전투력 수치는 읽지 않음
             }
         });
     });
@@ -269,15 +275,18 @@ function parseLoungeSheet(rows) {
         arr.forEach((e, i) => { if (e.rank === null) e.rank = i + 1; });
         return arr.slice(0, 10);
     };
+    // 증감 수치가 높은 순서로 다시 정렬하고, 같은 수치는 같은 순위 (숫자가 아닌 값은 맨 아래)
+    const byDelta = list => {
+        const withNum = list.filter(e => e.delta !== null && e.delta !== undefined);
+        const noNum = list.filter(e => e.delta === null || e.delta === undefined);
+        withNum.sort((a, b) => b.delta - a.delta || (a.rank === null ? 1e9 : a.rank) - (b.rank === null ? 1e9 : b.rank));
+        withNum.forEach(e => { e.rank = 1 + withNum.filter(o => o.delta > e.delta).length; });
+        return withNum.concat(byRank(noNum).map(e => Object.assign(e, { rank: withNum.length + 1 }))).slice(0, 10);
+    };
+    const hasDelta = list => list.some(e => e.delta !== null && e.delta !== undefined);
     out.power = out.power.map(byRank);
-    out.growth = out.growth.map(byRank);
-
-    // 종합 성장: 증감 수치가 높은 순서로 다시 정렬하고, 같은 수치는 같은 순위
-    const withNum = out.total.filter(e => e.delta !== null);
-    const noNum = out.total.filter(e => e.delta === null);
-    withNum.sort((a, b) => b.delta - a.delta || (a.rank === null ? 1e9 : a.rank) - (b.rank === null ? 1e9 : b.rank));
-    withNum.forEach(e => { e.rank = 1 + withNum.filter(o => o.delta > e.delta).length; });
-    out.total = withNum.concat(byRank(noNum).map(e => Object.assign(e, { rank: withNum.length + 1 }))).slice(0, 10);
+    out.growth = out.growth.map(l => hasDelta(l) ? byDelta(l) : byRank(l));   // 클랜별에도 증감 열이 있으면 수치 순으로
+    out.total = byDelta(out.total);
     return out;
 }
 
@@ -343,7 +352,12 @@ function renderGrowthCard() {
         foot.textContent = '두 클랜 종합 · 주간 전투력 증감 기준';
     } else {
         const clan = LOUNGE_CLANS[lgGrowthSel];
-        lgRenderList(box, loungeData.growth[lgGrowthSel].map(e => ({ rank: e.rank, name: e.name, clan: clan.name, tone: clan.tone })));
-        foot.textContent = clan.name + ' 주간 성장 순위 · 증감 수치는 종합에서만 표시';
+        const list = loungeData.growth[lgGrowthSel];
+        const withVal = list.some(e => e.delta !== null && e.delta !== undefined);
+        lgRenderList(box, list.map(e => ({
+            rank: e.rank, name: e.name, clan: clan.name, tone: clan.tone,
+            valueText: withVal ? lgDeltaText(e.delta) : '', valueClass: lgDeltaClass(e.delta),
+        })));
+        foot.textContent = withVal ? clan.name + ' 주간 성장 · 전투력 증감 기준' : clan.name + ' 주간 성장 순위 · 증감 수치는 종합에서만 표시';
     }
 }
