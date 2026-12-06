@@ -246,7 +246,13 @@ function parseLoungeSheet(rows) {
         return { delta: find(/증감|증가|성장|변화/), clan: find(/소속|클랜/) };
     });
     const out = { power: [[], []], growth: [[], []], total: [] };
+    const clanGrowth = [[], []];   // 시트 오른쪽의 '난너만패 종합성장 TOP' / '왜나만패 종합성장 TOP' 줄 (증감 수치 포함)
 
+    // 줄 이름(구분 열)으로 어느 순위인지 판단:
+    //   '주간 종합성장 TOP'          → 종합
+    //   '난너만패 종합성장 TOP' 등    → 그 클랜 (클랜 이름이 들어 있으면 클랜별)
+    //   '주간 성장 TOP' (왼쪽 덩어리) → 클랜별 (수치 열이 없을 때 쓰는 예비 목록)
+    //   '전투력 TOP'                 → 전투력 (수치는 읽지 않음)
     rows.slice(hi + 1).forEach(r => {
         starts.forEach((st, k) => {
             const label = String(r[st] || '').trim();
@@ -255,13 +261,16 @@ function parseLoungeSheet(rows) {
             const rank = parseNumber(r[st + 1]);
             const col = blockCols[k];
             const entry = { rank, name };
-            if (label.includes('종합')) {
-                entry.delta = col.delta >= 0 ? lgParseDelta(r[col.delta]) : null;
-                entry.clan = col.clan >= 0 ? String(r[col.clan] || '').trim() : '';
-                out.total.push(entry);
-            } else if (k < 2 && label.includes('성장')) {
-                entry.delta = col.delta >= 0 ? lgParseDelta(r[col.delta]) : null;   // 클랜별 증감 수치 (열이 없으면 null)
-                entry.clan = LOUNGE_CLANS[k].name; out.growth[k].push(entry);
+            const readDelta = () => { entry.delta = col.delta >= 0 ? lgParseDelta(r[col.delta]) : null; };
+            if (label.includes('성장')) {
+                const ci = LOUNGE_CLANS.findIndex(c => label.includes(c.name));
+                if (ci >= 0) {
+                    readDelta(); entry.clan = LOUNGE_CLANS[ci].name; clanGrowth[ci].push(entry);
+                } else if (label.includes('종합')) {
+                    readDelta(); entry.clan = col.clan >= 0 ? String(r[col.clan] || '').trim() : ''; out.total.push(entry);
+                } else if (k < 2) {
+                    readDelta(); entry.clan = LOUNGE_CLANS[k].name; out.growth[k].push(entry);
+                }
             } else if (k < 2 && label.includes('전투력')) {
                 entry.clan = LOUNGE_CLANS[k].name; out.power[k].push(entry);   // 전투력 수치는 읽지 않음
             }
@@ -285,7 +294,8 @@ function parseLoungeSheet(rows) {
     };
     const hasDelta = list => list.some(e => e.delta !== null && e.delta !== undefined);
     out.power = out.power.map(byRank);
-    out.growth = out.growth.map(l => hasDelta(l) ? byDelta(l) : byRank(l));   // 클랜별에도 증감 열이 있으면 수치 순으로
+    // 클랜별: 오른쪽 '클랜 종합성장 TOP' 줄(수치 있음)이 있으면 그걸 쓰고, 없으면 왼쪽 '주간 성장 TOP' 목록(수치 있으면 수치 순, 없으면 시트 순위)
+    out.growth = out.growth.map((l, c) => clanGrowth[c].length ? byDelta(clanGrowth[c]) : (hasDelta(l) ? byDelta(l) : byRank(l)));
     out.total = byDelta(out.total);
     return out;
 }
